@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import subprocess
 import sys
 
 CHANNELS = (1, 6, 11, 36, 40, 44, 48)
@@ -28,18 +29,19 @@ async def scan(keys, phy, ifname, host=None):
     ldn = importlib.import_module("ldn")
     found = {}
 
+    channels = supported_channels(phy)
     print("Searching for nearby LDN networks...", flush=True)
     # One full channel pass usually suffices. Retry only if no matching host
     # advertised during that pass; keep all results for host selection.
     for i in range(MAX_SCAN_ATTEMPTS):
         if i:
             print(f"LDN network not found yet; retrying scan ({i + 1}/{MAX_SCAN_ATTEMPTS})...", flush=True)
-        logger.debug("Scanning channels %s, protocols %s", CHANNELS, PROTOCOLS)
+        logger.debug("Scanning channels %s, protocols %s", channels, PROTOCOLS)
         networks = await ldn.scan(
             keys,
             ifname=ifname,
             phyname=phy,
-            channels=list(CHANNELS),
+            channels=list(channels),
             dwell_time=SCAN_DWELL,
             protocols=list(PROTOCOLS),
         )
@@ -52,6 +54,35 @@ async def scan(keys, phy, ifname, host=None):
         _show_network(info)
 
     return found
+
+
+def supported_channels(phy):
+    """Keep only LDN channels available on this radio (2.4 GHz-only dongles, etc.)."""
+    try:
+        output = subprocess.check_output(
+            ["iw", "phy", phy, "channels"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return CHANNELS
+
+    available = set()
+    for line in output.splitlines():
+        if "(disabled)" in line or "(no IR)" in line:
+            continue
+        match = re.search(r"\[(\d+)\]", line)
+        if match:
+            available.add(int(match.group(1)))
+
+    if not available:
+        return CHANNELS
+
+    channels = tuple(c for c in CHANNELS if c in available)
+    if not channels:
+        raise RuntimeError(f"None of the LDN channels {CHANNELS} are available on {phy}.")
+    logger.debug("Radio %s supports LDN channels %s", phy, channels)
+    return channels
 
 
 def build_connect_params(info, keys, phy, ifname):
