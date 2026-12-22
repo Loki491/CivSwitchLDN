@@ -1,5 +1,7 @@
 # CivSwitchLDN
 
+[English](README.md) | [Français](README.fr.md)
+
 > [!IMPORTANT]
 > **[CivSwitch](https://github.com/Gezine/CivSwitch) is an exploit by [Gezine](https://github.com/Gezine).** This project delivers it through local wireless (LDN) :heart:.
 
