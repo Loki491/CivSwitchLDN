@@ -142,7 +142,7 @@ restore() {
     fi
 
     if (( failed )); then
-        echo "[net] Networking could not be fully restored. Reconnect before running the installer." >&2
+        echo "[net] Networking could not be fully restored. Reconnect Wi-Fi manually if needed." >&2
         (( status == 0 )) && status=1
     fi
 

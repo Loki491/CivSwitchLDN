@@ -1,56 +1,33 @@
 #!/usr/bin/env node
 /**
- * Inject CivSwitch over LDN, optionally transfer the persistence installer,
- * then restore Wi-Fi while the console installs it locally.
+ * Inject CivSwitch over LDN, then restore Wi-Fi.
  *
  * Usage: npm start -- [options]
  *   --keys <file>       Your prod.keys file (default: ./prod.keys)
  *   --phy <radio>       Wi-Fi radio (auto-detected if there is only one)
  *   --ifname <name>     Temporary LDN interface (default: civ7-ldn)
  *   --host <mac>        LDN host MAC when more than one network is found
- *   --switch-ip <ip>    Console's Wi-Fi IP for the --no-persist loader scan
  *   --chat-delay <ms>   Delay between chat messages in ms (default: 10)
  *   --handshake-scale <n> Multiply handshake delays by n (default: 1.0)
- *   --no-persist        Skip automatic persistent installer
  *   --verbose           Show LDN packet and diagnostic logs
  *   --help              Show a short usage summary
  */
 const { spawn } = require("child_process");
 const fs = require("fs");
-const net = require("net");
-const os = require("os");
 const path = require("path");
-const readline = require("readline/promises");
-const { setTimeout: sleep } = require("timers/promises");
 const compress = require("./compress");
-const { PORT, probeLoader, discoverLoader } = require("./loader");
 
 const PAYLOAD_PATH = path.join(__dirname, "payloads", "core.js");
 const PYTHON = path.join(__dirname, "ldn", ".venv", "bin", "python-ldn");
-const INSTALLER_PYTHON = path.join(__dirname, "ldn", ".venv", "bin", "python");
 
 async function main(args = process.argv.slice(2)) {
   const opts = parseArgs(args);
   if (opts.help) {
-    console.log("Usage: npm start -- [--keys path] [--phy radio] [--ifname name] [--host ldn-host-mac] [--switch-ip console-ip] [--chat-delay ms] [--handshake-scale n] [--no-persist] [--verbose]");
+    console.log("Usage: npm start -- [--keys path] [--phy radio] [--ifname name] [--host ldn-host-mac] [--chat-delay ms] [--handshake-scale n] [--verbose]");
     return;
   }
 
-  const prompt = opts.noPersist
-    ? readline.createInterface({ input: process.stdin, output: process.stdout })
-    : null;
-  try {
-    await injectViaLDN(opts);
-    if (opts.noPersist) {
-      opts.switchIP = await waitForLoader(opts, prompt);
-      console.log(`Remote JS Loader ready at ${opts.switchIP}:${PORT}`);
-      console.log("Persistence was skipped (--no-persist).");
-    } else {
-      console.log("Installer data was transferred. Wait for INSTALL DONE on the console.");
-    }
-  } finally {
-    prompt?.close();
-  }
+  await injectViaLDN(opts);
   console.log("Done.");
 }
 
@@ -61,87 +38,27 @@ async function injectViaLDN(opts) {
   const phy = selectPhy(opts.phy);
   opts.phy = phy;
   console.log("Preparing the payload...");
-  const tempDir = opts.noPersist ? null : fs.mkdtempSync(path.join(os.tmpdir(), "civswitch-ldn-"));
-  try {
-    let source = fs.readFileSync(PAYLOAD_PATH, "utf8");
-    if (!opts.noPersist) {
-      source = addUdpInstallerReceiver(source);
-      await runCommand(INSTALLER_PYTHON, [
-        path.join(__dirname, "installer", "install.py"),
-        "--build-ldn-assets", tempDir, PAYLOAD_PATH,
-      ]);
-    }
 
-    const lines = await compress(source);
-    console.log(`Payload ready (${lines.length} chat messages${opts.noPersist ? ", loader only" : ", UDP installer receiver"}).`);
-    const args = [
-      path.join(__dirname, "bash", "network.sh"), "--phy", phy,
-      PYTHON, path.join(__dirname, "ldn", "main.py"),
-      "--keys", path.resolve(opts.keys), "--phy", phy, "--ifname", opts.ifname,
-    ];
-    if (opts.host) args.push("--host", opts.host);
-    if (opts.chatDelay != null) args.push("--chat-delay", String(opts.chatDelay));
-    if (opts.handshakeScale != null) args.push("--handshake-scale", String(opts.handshakeScale));
-    if (!opts.noPersist) {
-      args.push(
-        "--installer-template", path.join(tempDir, "template.b64"),
-        "--installer-apply", path.join(tempDir, "apply.b64"),
-      );
-    }
-    if (opts.verbose) args.push("--verbose");
-    await runCommand("bash", args, lines.join("\n") + "\n");
-  } finally {
-    if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
-  }
-}
-
-function addUdpInstallerReceiver(source) {
-  const entry = "        remote_js_loader();";
-  if (source.split(entry).length !== 2) {
-    throw new Error("Could not locate the Remote JS Loader entry in payloads/core.js.");
-  }
-  const receiver = fs.readFileSync(path.join(__dirname, "installer", "udp_loader.js"), "utf8");
-  return source.replace(entry, receiver);
-}
-
-async function waitForLoader(opts, prompt) {
-  const deadline = Date.now() + 40000;
-  console.log(`Waiting for the Remote JS Loader on port ${PORT}...`);
-
-  while (Date.now() < deadline) {
-    if (opts.switchIP) {
-      if (await probeLoader(opts.switchIP, Math.min(1500, deadline - Date.now()))) return opts.switchIP;
-    } else {
-      const matches = await discoverLoader(opts.phy, deadline);
-      if (matches.length) return matches[0];
-    }
-
-    const remaining = deadline - Date.now();
-    if (remaining > 0) await sleep(Math.min(250, remaining));
-  }
-
-  if (!opts.switchIP) {
-    console.log("Automatic discovery timed out. Enter the console IP shown by the loader.");
-    opts.switchIP = await askSwitchIP(prompt);
-    return waitForLoader(opts, prompt);
-  }
-  throw new Error(`Remote JS Loader not found on port ${PORT}. Check the console and Wi-Fi connection.`);
-}
-
-async function askSwitchIP(prompt) {
-  console.log("Wait for 'Awaiting payload' on the console. Use its Wi-Fi IP, after LDN has closed.");
-  while (true) {
-    const ip = (await prompt.question("Console IP: ")).trim();
-    if (net.isIPv4(ip)) return ip;
-    console.log("Enter a valid IPv4 address.");
-  }
+  const source = fs.readFileSync(PAYLOAD_PATH, "utf8");
+  const lines = await compress(source);
+  console.log(`Payload ready (${lines.length} chat messages).`);
+  const args = [
+    path.join(__dirname, "bash", "network.sh"), "--phy", phy,
+    PYTHON, path.join(__dirname, "ldn", "main.py"),
+    "--keys", path.resolve(opts.keys), "--phy", phy, "--ifname", opts.ifname,
+  ];
+  if (opts.host) args.push("--host", opts.host);
+  if (opts.chatDelay != null) args.push("--chat-delay", String(opts.chatDelay));
+  if (opts.handshakeScale != null) args.push("--handshake-scale", String(opts.handshakeScale));
+  if (opts.verbose) args.push("--verbose");
+  await runCommand("bash", args, lines.join("\n") + "\n");
 }
 
 function parseArgs(args) {
   const opts = { keys: path.join(__dirname, "prod.keys"), ifname: "civ7-ldn" };
   const values = {
     "--keys": "keys", "--phy": "phy", "--ifname": "ifname",
-    "--host": "host", "--switch-ip": "switchIP", "--chat-delay": "chatDelay", "--handshake-scale": "handshakeScale",
+    "--host": "host", "--chat-delay": "chatDelay", "--handshake-scale": "handshakeScale",
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -152,15 +69,12 @@ function parseArgs(args) {
       opts[values[arg]] = args[++i];
     } else if (arg === "--help" || arg === "-h") {
       opts.help = true;
-    } else if (arg === "--no-persist") {
-      opts.noPersist = true;
     } else if (arg === "--verbose") {
       opts.verbose = true;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  if (opts.switchIP && !net.isIPv4(opts.switchIP)) throw new Error("Invalid --switch-ip address.");
   return opts;
 }
 

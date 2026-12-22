@@ -20,26 +20,13 @@ are copied or adapted from CivSwitch and remain available separately under MIT:
 | `compress.js` | `PicoSwitch/compress.js` |
 | `payloads/core.js` | `core.js` |
 | `payloads/helloworld.js` | `payloads/helloworld.js` |
-| `installer/install.py` | `installer-creator/install.py` |
-| `installer/compress_stage.js` | `installer-creator/compress_stage.js` |
-| `installer/save_template.bin` | `installer-creator/save_template.bin` |
 
-Local adaptations include a reusable compressor for LDN chat delivery, the
-repository's default installer payload path, Wi-Fi reconnection status messages
-in `payloads/core.js`, and source/license annotations.
-The exploit, Remote JS Loader and persistent installer originate from Gezine.
+Local adaptations include a reusable compressor for LDN chat delivery,
+Wi-Fi reconnection status messages in `payloads/core.js`, and
+source/license annotations.
+The exploit and Remote JS Loader originate from Gezine.
 Preserve Gezine's full MIT notice when redistributing these files or substantial
 portions of them, including compressed or generated copies.
-
-## UDP installer transfer — SeanHeuc's ESP32 CivSwitch port
-
-- Reference implementation: [SeanHeuc/CivSwitch `esp32-ldn-civ7`](https://github.com/SeanHeuc/CivSwitch/tree/main/esp32-ldn-civ7), especially [`tools/udp_loader.js`](https://github.com/SeanHeuc/CivSwitch/blob/main/esp32-ldn-civ7/tools/udp_loader.js) and [`main/installer.c`](https://github.com/SeanHeuc/CivSwitch/blob/main/esp32-ldn-civ7/main/installer.c).
-- `installer/udp_loader.js` adapts its UDP-over-LDN transfer approach: indexed template/script chunks, requests for missing chunks, and installation before switching to the TCP loader.
-- SeanHeuc's project carries the CivSwitch MIT license and retains Gezine's copyright notice; the full MIT notice above applies to the reused/adapted CivSwitch portions.
-
-The adaptation for this repository adds the PC-side UDP sender and an explicit
-installation result acknowledgement. The transfer design is credited to
-SeanHeuc; the exploit and save installer remain from Gezine.
 
 ## LDN — Kinnay (Yannik Marchand) — GPLv3
 
