@@ -5,6 +5,7 @@ import importlib
 import logging
 import signal
 import sys
+import traceback
 
 import connection
 from cli import build_parser
@@ -49,7 +50,18 @@ def main(argv=None):
         return 130
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
+        if args.verbose:
+            traceback.print_exception(e, file=sys.stderr)
+        else:
+            show_causes(e)
         return 1
+
+
+def show_causes(error, indent="  "):
+    """Reveal sub-exceptions inside Trio/ExceptionGroup errors."""
+    for sub in getattr(error, "exceptions", ()):
+        print(f"{indent}{type(sub).__name__}: {sub}", file=sys.stderr)
+        show_causes(sub, indent + "  ")
 
 
 def interrupt(signum, frame):
