@@ -6,6 +6,10 @@
 > [!NOTE]
 > Flux minimal : bascule réseau + injection LDN + livraison dans le lobby Civilization VII. Pas d'installateur persistant, pas de transfert UDP d'installateur, pas d'attente ni de découverte du loader.
 
+
+https://github.com/user-attachments/assets/c096736b-77be-4f6f-958a-2359e724835a
+
+
 [English](README.md) | **Français**
 
 ## Prérequis
