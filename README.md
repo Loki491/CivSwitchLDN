@@ -8,8 +8,12 @@
 > [!NOTE]
 > Minimal flow: network switch + LDN injection + delivery in the Civilization VII lobby. No persistent installer, no UDP installer transfer, no loader discovery/waiting.
 
-[3efc1c95-2acc-4a99-997a-a4df7ef4fe9f.mp4
-](https://github.com/Loki491/CivSwitchLDN/blob/main/3efc1c95-2acc-4a99-997a-a4df7ef4fe9f.mp4)
+
+
+https://github.com/user-attachments/assets/0f019d98-718d-46f5-8515-7485375e13e9
+
+
+
 ## Requirements
 
 - The **physical Switch 1 edition of Civilization VII, version 1.0.0**. See [CivSwitch](https://github.com/Gezine/CivSwitch#readme) for console firmware compatibility.
